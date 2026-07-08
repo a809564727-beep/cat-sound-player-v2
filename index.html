@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff7ed">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="猫咪叫声">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>猫咪随机叫声播放器</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #fff7ed;
+      --text: #251812;
+      --muted: #76685d;
+      --primary: #f97316;
+      --primary-pressed: #ea580c;
+      --panel: rgba(255, 255, 255, 0.76);
+      --line: rgba(37, 24, 18, 0.12);
+      --shadow: 0 18px 48px rgba(124, 45, 18, 0.14);
+      --radius: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      margin: 0;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+        max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      background:
+        radial-gradient(circle at 50% 8%, rgba(249, 115, 22, 0.18), transparent 34%),
+        linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    main {
+      width: min(100%, 430px);
+      display: grid;
+      gap: 18px;
+      text-align: center;
+    }
+
+    .cat {
+      font-size: clamp(76px, 25vw, 128px);
+      line-height: 1;
+      filter: drop-shadow(0 12px 20px rgba(124, 45, 18, 0.18));
+      user-select: none;
+    }
+
+    .player {
+      display: grid;
+      gap: 14px;
+    }
+
+    button {
+      width: 100%;
+      min-height: 56px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      color: var(--text);
+      box-shadow: 0 10px 24px rgba(124, 45, 18, 0.08);
+      font: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+    }
+
+    button:active {
+      transform: translateY(1px) scale(0.99);
+      box-shadow: 0 6px 16px rgba(124, 45, 18, 0.12);
+    }
+
+    button:focus-visible {
+      outline: 3px solid rgba(249, 115, 22, 0.34);
+      outline-offset: 3px;
+    }
+
+    .primary {
+      min-height: 76px;
+      border: 0;
+      background: var(--primary);
+      color: #fffaf5;
+      box-shadow: var(--shadow);
+      font-size: clamp(20px, 5.2vw, 24px);
+    }
+
+    .primary:active {
+      background: var(--primary-pressed);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .status {
+      min-height: 76px;
+      display: grid;
+      align-content: center;
+      gap: 6px;
+      padding: 13px 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.52);
+    }
+
+    .label {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .filename {
+      overflow-wrap: anywhere;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .help {
+      display: none;
+      gap: 10px;
+    }
+
+    .help.is-visible {
+      display: grid;
+    }
+
+    .hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    input[type="file"] {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (max-width: 360px) {
+      main {
+        gap: 14px;
+      }
+
+      .controls {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      button {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main aria-label="猫咪随机叫声播放器">
+    <div class="cat" aria-hidden="true">🐱</div>
+
+    <section class="player" aria-label="播放器控制">
+      <button class="primary" id="randomButton" type="button">🐱 随机播放猫咪叫声</button>
+      <button id="loopButton" type="button" aria-pressed="false">▶ 连续播放</button>
+
+      <div class="controls">
+        <button id="previousButton" type="button">⏮ 上一个声音</button>
+        <button id="nextButton" type="button">⏭ 下一只猫</button>
+      </div>
+    </section>
+
+    <section class="status" aria-live="polite">
+      <div class="label">当前播放：</div>
+      <div class="filename" id="currentName">等待猫咪出声</div>
+    </section>
+
+    <section class="help" id="loadHelp" aria-label="声音加载">
+      <p class="hint" id="loadMessage">没有找到声音。请选择 audio 文件夹，或查看 README 生成声音清单。</p>
+      <button id="chooseFolderButton" type="button">选择 audio 文件夹</button>
+      <input id="folderInput" type="file" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" multiple webkitdirectory>
+    </section>
+  </main>
+
+  <script>
+    /*
+      猫咪随机叫声播放器
+      - 所有业务代码都在这个 HTML 内，便于以后修改。
+      - 浏览器出于安全原因，直接打开 HTML 时不能偷偷扫描本机文件夹。
+        所以程序会先尝试读取 audio/audio-list.js 或服务器目录列表；
+        如果没有读到，再让用户手动选择一次 audio 文件夹。
+    */
+    (function () {
+      "use strict";
+
+      var SUPPORTED_EXTENSIONS = [".mp3", ".wav", ".ogg"];
+      var MIN_WAIT_MS = 3000;
+      var MAX_WAIT_MS = 10000;
+
+      var audio = new Audio();
+      var tracks = [];
+      var shuffleBag = [];
+      var playHistory = [];
+      var currentTrack = null;
+      var continuousMode = false;
+      var continuousTimer = 0;
+
+      var randomButton = document.getElementById("randomButton");
+      var loopButton = document.getElementById("loopButton");
+      var previousButton = document.getElementById("previousButton");
+      var nextButton = document.getElementById("nextButton");
+      var currentName = document.getElementById("currentName");
+      var loadHelp = document.getElementById("loadHelp");
+      var loadMessage = document.getElementById("loadMessage");
+      var chooseFolderButton = document.getElementById("chooseFolderButton");
+      var folderInput = document.getElementById("folderInput");
+
+      init();
+
+      function init() {
+        bindEvents();
+        registerServiceWorker();
+        loadTracks();
+      }
+
+      function bindEvents() {
+        randomButton.addEventListener("click", function () {
+          playRandomTrack();
+        });
+
+        nextButton.addEventListener("click", function () {
+          playRandomTrack();
+        });
+
+        previousButton.addEventListener("click", function () {
+          playPreviousTrack();
+        });
+
+        loopButton.addEventListener("click", function () {
+          setContinuousMode(!continuousMode);
+        });
+
+        chooseFolderButton.addEventListener("click", async function () {
+          if ("showDirectoryPicker" in window) {
+            var loaded = await loadFilesFromDirectoryPicker();
+            if (loaded) {
+              return;
+            }
+          }
+
+          folderInput.click();
+        });
+
+        folderInput.addEventListener("change", function (event) {
+          loadFilesFromInput(event.target.files);
+        });
+
+        audio.addEventListener("ended", function () {
+          if (continuousMode) {
+            scheduleNextContinuousPlay();
+          }
+        });
+
+        audio.addEventListener("error", function () {
+          currentName.textContent = "这个声音无法播放，请检查文件格式";
+          if (continuousMode) {
+            scheduleNextContinuousPlay();
+          }
+        });
+      }
+
+      async function loadTracks() {
+        var listedTracks = await loadTracksFromListFile();
+
+        if (!listedTracks.length) {
+          listedTracks = await loadTracksFromDirectoryIndex();
+        }
+
+        setTracks(listedTracks);
+      }
+
+      async function loadTracksFromListFile() {
+        try {
+          await loadScript("audio/audio-list.js");
+          return normalizeList(window.CAT_AUDIO_FILES || []);
+        } catch (error) {
+          return [];
+        }
+      }
+
+      async function loadTracksFromDirectoryIndex() {
+        try {
+          var response = await fetch("audio/", { cache: "no-store" });
+          var html = await response.text();
+          return Array.from(html.matchAll(/href=["']([^"']+\.(?:mp3|wav|ogg))["']/gi))
+            .map(function (match) {
+              return decodeURIComponent(match[1]);
+            })
+            .map(function (fileName) {
+              return fileName.replace(/^\.?\//, "");
+            })
+            .map(function (fileName) {
+              return {
+                name: fileName.split("/").pop(),
+                url: "audio/" + encodeFilePath(fileName)
+              };
+            });
+        } catch (error) {
+          return [];
+        }
+      }
+
+      function loadScript(src) {
+        return new Promise(function (resolve, reject) {
+          var script = document.createElement("script");
+          script.src = src;
+          script.onload = resolve;
+          script.onerror = reject;
+          document.head.appendChild(script);
+        });
+      }
+
+      function normalizeList(fileNames) {
+        return fileNames
+          .filter(isSupportedFileName)
+          .map(function (fileName) {
+            return {
+              name: fileName.split("/").pop(),
+              url: "audio/" + encodeFilePath(fileName)
+            };
+          });
+      }
+
+      async function loadFilesFromDirectoryPicker() {
+        try {
+          var directoryHandle = await window.showDirectoryPicker();
+          var selectedTracks = [];
+
+          for await (var entry of directoryHandle.values()) {
+            if (entry.kind === "file" && isSupportedFileName(entry.name)) {
+              var file = await entry.getFile();
+              selectedTracks.push({
+                name: file.name,
+                url: URL.createObjectURL(file),
+                objectUrl: true
+              });
+            }
+          }
+
+          setTracks(selectedTracks);
+          return true;
+        } catch (error) {
+          return false;
+        }
+      }
+
+      function loadFilesFromInput(fileList) {
+        var selectedTracks = Array.from(fileList)
+          .filter(function (file) {
+            return isSupportedFileName(file.name);
+          })
+          .map(function (file) {
+            return {
+              name: file.name,
+              url: URL.createObjectURL(file),
+              objectUrl: true
+            };
+          });
+
+        setTracks(selectedTracks);
+      }
+
+      function setTracks(nextTracks) {
+        revokeObjectUrls();
+        tracks = nextTracks.slice().sort(function (a, b) {
+          return a.name.localeCompare(b.name, "zh-Hans-CN");
+        });
+        shuffleBag = [];
+        playHistory = [];
+        currentTrack = null;
+
+        if (tracks.length) {
+          loadHelp.classList.remove("is-visible");
+          currentName.textContent = "已加载 " + tracks.length + " 个声音";
+        } else {
+          loadHelp.classList.add("is-visible");
+          currentName.textContent = "没有可播放的声音";
+          loadMessage.textContent = "没有找到 mp3、wav 或 ogg。请选择 audio 文件夹，或运行 README 里的刷新清单步骤。";
+        }
+      }
+
+      function playRandomTrack() {
+        if (!tracks.length) {
+          loadHelp.classList.add("is-visible");
+          currentName.textContent = "请先添加猫咪声音";
+          return;
+        }
+
+        var track = getNextRandomTrack();
+        playTrack(track, true);
+      }
+
+      function playPreviousTrack() {
+        if (playHistory.length < 2) {
+          replayCurrentTrack();
+          return;
+        }
+
+        // 取出当前项后，历史记录顶部就是上一个声音。
+        playHistory.pop();
+        var previousTrack = playHistory.pop();
+        playTrack(previousTrack, true);
+      }
+
+      function replayCurrentTrack() {
+        if (!currentTrack) {
+          currentName.textContent = "还没有播放过声音";
+          return;
+        }
+
+        playTrack(currentTrack, false);
+      }
+
+      function playTrack(track, addToHistory) {
+        clearTimeout(continuousTimer);
+        currentTrack = track;
+        currentName.textContent = track.name;
+
+        audio.pause();
+        audio.currentTime = 0;
+        audio.src = track.url;
+
+        if (addToHistory) {
+          playHistory.push(track);
+        }
+
+        audio.play().catch(function () {
+          currentName.textContent = "请再点一次播放";
+        });
+      }
+
+      function getNextRandomTrack() {
+        if (!shuffleBag.length) {
+          shuffleBag = shuffleArray(tracks.slice());
+        }
+
+        if (tracks.length > 1 && currentTrack && shuffleBag[0] === currentTrack) {
+          shuffleBag.push(shuffleBag.shift());
+        }
+
+        return shuffleBag.shift();
+      }
+
+      function shuffleArray(items) {
+        // Fisher-Yates 洗牌：每个声音在一轮中只出现一次，整体更均匀。
+        for (var index = items.length - 1; index > 0; index -= 1) {
+          var randomIndex = Math.floor(Math.random() * (index + 1));
+          var temp = items[index];
+          items[index] = items[randomIndex];
+          items[randomIndex] = temp;
+        }
+
+        return items;
+      }
+
+      function setContinuousMode(enabled) {
+        continuousMode = enabled;
+        loopButton.setAttribute("aria-pressed", String(enabled));
+        loopButton.textContent = enabled ? "⏸ 停止连续播放" : "▶ 连续播放";
+
+        clearTimeout(continuousTimer);
+
+        if (enabled) {
+          playRandomTrack();
+        } else {
+          audio.pause();
+        }
+      }
+
+      function scheduleNextContinuousPlay() {
+        var waitTime = randomInteger(MIN_WAIT_MS, MAX_WAIT_MS);
+
+        currentName.textContent = "下一只猫将在 " + Math.round(waitTime / 1000) + " 秒后出现";
+        continuousTimer = window.setTimeout(function () {
+          playRandomTrack();
+        }, waitTime);
+      }
+
+      function randomInteger(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+
+      function encodeFilePath(filePath) {
+        return String(filePath).split("/").map(encodeURIComponent).join("/");
+      }
+
+      function isSupportedFileName(fileName) {
+        var lowerName = String(fileName).toLowerCase();
+        return SUPPORTED_EXTENSIONS.some(function (extension) {
+          return lowerName.endsWith(extension);
+        });
+      }
+
+      function revokeObjectUrls() {
+        tracks.forEach(function (track) {
+          if (track.objectUrl) {
+            URL.revokeObjectURL(track.url);
+          }
+        });
+      }
+
+      function registerServiceWorker() {
+        if ("serviceWorker" in navigator && location.protocol !== "file:") {
+          navigator.serviceWorker.register("sw.js").catch(function () {
+            // 离线缓存失败不影响本地播放，静默处理。
+          });
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

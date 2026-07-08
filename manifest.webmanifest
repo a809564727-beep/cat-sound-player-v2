@@ -1,0 +1,18 @@
+{
+  "name": "猫咪随机叫声播放器",
+  "short_name": "猫咪叫声",
+  "description": "一个离线可用的本地猫咪叫声随机播放器。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff7ed",
+  "theme_color": "#fff7ed",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
